@@ -1,0 +1,36 @@
+{
+  "domain": "field_service_example",
+  "description": "Drop custom schemas into registry/schemas/ and custom tools into registry/tools/ to extend STUD/STUA to any domain.",
+  "schema": {
+    "name": "inspection_reading",
+    "description": "A site equipment measurement recorded verbally by a technician.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "asset_id": { "type": "string", "description": "Equipment tag or unit ID, e.g. HVAC-4B." },
+        "metric": { "type": "string", "description": "Measured parameter, e.g. pressure, temperature, voltage." },
+        "value": { "type": "number" },
+        "unit": { "type": "string" },
+        "status": { "type": "string", "enum": ["normal", "warning", "critical"] }
+      },
+      "required": ["asset_id", "metric", "value"]
+    },
+    "examples": [
+      "Unit HVAC 4B pressure is 142 PSI, looks normal",
+      "Boiler two temp spiked to 218 Fahrenheit, mark it critical"
+    ]
+  },
+  "tool": {
+    "name": "create_work_order",
+    "description": "Open a maintenance work order for an asset.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "asset_id": { "type": "string" },
+        "issue": { "type": "string" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] }
+      },
+      "required": ["asset_id", "issue"]
+    }
+  }
+}

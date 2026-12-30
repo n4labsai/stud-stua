@@ -1,0 +1,50 @@
+{
+  "name": "expense",
+  "description": "Money spent or owed.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "amount": {
+        "type": "number"
+      },
+      "currency": {
+        "type": "string",
+        "description": "ISO-4217 code, default USD."
+      },
+      "merchant": {
+        "type": "string"
+      },
+      "category": {
+        "type": "string",
+        "enum": [
+          "food",
+          "groceries",
+          "transport",
+          "housing",
+          "utilities",
+          "shopping",
+          "health",
+          "entertainment",
+          "travel",
+          "other"
+        ]
+      },
+      "date": {
+        "type": "string",
+        "description": "Local ISO date YYYY-MM-DD, resolved against the reference time."
+      },
+      "paid_by": {
+        "type": "string",
+        "description": "Who paid, if not the speaker."
+      }
+    },
+    "required": [
+      "amount",
+      "currency"
+    ]
+  },
+  "examples": [
+    "spent 42 bucks on dinner at Chipotle",
+    "Sam covered the 18 dollar uber yesterday"
+  ]
+}

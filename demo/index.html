@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STUD / STUA — On-Device Speech to Data & Actions</title>
+<style>
+:root {
+  --bg: #0e1015; --surface: #161a22; --surface-2: #1e2430; --text: #edf0f7;
+  --muted: #93a0b8; --line: #293142; --accent: #4f8cff; --stud: #22c55e; --stua: #f59e0b; --danger: #ef4444;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 28px 18px 64px; }
+header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+.badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
+.sub { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
+button, input[type="text"], label.file {
+  font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; padding: 9px 14px;
+}
+button, label.file { cursor: pointer; transition: border-color .15s, background .15s; }
+button:hover:not(:disabled), label.file:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.recording { background: var(--danger); border-color: var(--danger); color: #fff; }
+button:disabled { opacity: .45; cursor: default; }
+label.file input { display: none; }
+.status { font-size: 13px; color: var(--muted); min-height: 20px; margin-bottom: 12px; }
+.input-row { display: flex; gap: 10px; margin-bottom: 12px; }
+.input-row input { flex: 1; background: var(--surface); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.chip { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); cursor: pointer; }
+.chip:hover { color: var(--text); border-color: var(--accent); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+@media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.card h2 { margin: 0; font-size: 15px; display: flex; align-items: center; justify-content: space-between; }
+.pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+.pill.stt { background: #1e2a45; color: #93c5fd; }
+.pill.stud { background: #133123; color: #86efac; }
+.pill.stua { background: #36270e; color: #fcd34d; }
+pre { margin: 0; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; font-size: 13px; min-height: 150px; white-space: pre-wrap; word-break: break-word; }
+details { margin-top: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+textarea { width: 100%; min-height: 160px; margin-top: 8px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+@media (max-width: 760px) { .two-col { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>STUD / STUA — Speech to Data &amp; Actions</h1>
+      <p class="sub">100% on-device: Telegram <strong>TinyASR</strong> (INT4 WASM) &rarr; fine-tuned <strong>FunctionGemma-270M</strong> (Transformers.js v4).</p>
+    </div>
+    <span class="badge" id="backendBadge">Idle · Click Load Models</span>
+  </header>
+
+  <div class="bar">
+    <button id="loadBtn" class="primary">Load On-Device Models</button>
+    <button id="micBtn" disabled>● Hold / Click Record</button>
+    <label class="file">Upload WAV / Audio<input id="fileInput" type="file" accept="audio/*" disabled></label>
+    <button id="runBtn" disabled>Run STUD + STUA</button>
+  </div>
+  <div class="status" id="status">Models not loaded yet. You can inspect/edit schemas below, then load models to run locally.</div>
+
+  <div class="input-row">
+    <input id="transcriptInput" type="text" placeholder="Transcript from TinyASR appears here — or type any spoken command to test Stage B directly...">
+  </div>
+
+  <div class="chips" id="chips"></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2><span>1. STT</span><span class="pill stt">Plain Text</span></h2>
+      <pre id="sttOut">Raw transcript + timing will appear here.</pre>
+    </section>
+    <section class="card">
+      <h2><span>2. STUD</span><span class="pill stud">Useful Data (JSON)</span></h2>
+      <pre id="studOut">Typed structured records will appear here.</pre>
+    </section>
+    <section class="card">
+      <h2><span>3. STUA</span><span class="pill stua">Useful Actions (Calls)</span></h2>
+      <pre id="stuaOut">Executable tool calls will appear here.</pre>
+    </section>
+  </div>
+
+  <details>
+    <summary>Customize STUD Schemas &amp; STUA Tools (pluggable JSON)</summary>
+    <div class="two-col">
+      <div>
+        <div class="sub">STUD Schemas (JSON array)</div>
+        <textarea id="schemasEditor"></textarea>
+      </div>
+      <div>
+        <div class="sub">STUA Tools (JSON array)</div>
+        <textarea id="toolsEditor"></textarea>
+      </div>
+    </div>
+  </details>
+</main>
+
+<script type="module">
+import {
+  DEFAULT_STUD_SCHEMAS,
+  DEFAULT_STUA_TOOLS,
+  STUD_PREFIX,
+  buildDeveloperPrompt,
+  parseFunctionCalls,
+  schemasToTools,
+  specsToTools,
+} from "./parser.js";
+
+const EXAMPLES = [
+  "Remind me to call Mom tomorrow at 6pm",
+  "Spent 42 dollars on dinner at Chipotle today",
+  "Set a 12 minute pasta timer and add oat milk to the grocery list",
+  "Schedule lunch with Priya and Tom Friday at noon at Nopa",
+  "Honestly the weather has been so weird all week",
+];
+
+const $ = (id) => document.getElementById(id);
+$("schemasEditor").value = JSON.stringify(DEFAULT_STUD_SCHEMAS, null, 2);
+$("toolsEditor").value = JSON.stringify(DEFAULT_STUA_TOOLS, null, 2);
+
+for (const ex of EXAMPLES) {
+  const b = document.createElement("button");
+  b.className = "chip";
+  b.textContent = ex;
+  b.onclick = () => {
+    $("transcriptInput").value = ex;
+    $("sttOut").textContent = ex;
+    if (nluReady) runNlu(ex);
+  };
+  $("chips").appendChild(b);
+}
+
+let cfg = null;
+let asrInst = null;
+let asrMem = null;
+let asrModelsPtr = 0;
+let tokenizer = null;
+let nluModel = null;
+let nluReady = false;
+let mediaRec = null;
+let recChunks = [];
+
+function setStatus(msg) { $("status").textContent = msg; }
+
+async function fetchGunzip(url) {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching ${url}`);
+  const buf = await resp.arrayBuffer();
+  const u8 = new Uint8Array(buf);
+  if (u8[0] === 0x1f && u8[1] === 0x8b) {
+    const ds = new DecompressionStream("gzip");
+    const out = await new Response(new Blob([u8]).stream().pipeThrough(ds)).arrayBuffer();
+    return new Uint8Array(out);
+  }
+  return u8;
+}
+
+function writeWasmBytes(x, bytes) {
+  const p = x.tinyasr_alloc(bytes.length);
+  new Uint8Array(x.memory.buffer, p, bytes.length).set(bytes);
+  return p;
+}
+
+function readCString(mem, p) {
+  if (!p) return "";
+  const u8 = new Uint8Array(mem.buffer);
+  let e = p;
+  while (u8[e]) e++;
+  return new TextDecoder().decode(u8.subarray(p, e));
+}
+
+async function initTinyASR() {
+  setStatus("Downloading TinyASR WASM + INT4 English model (~32 MiB)...");
+  const [wasmBytes, asrBytes, vadBytes] = await Promise.all([
+    fetch(cfg.wasm_url).then((r) => r.arrayBuffer()),
+    fetchGunzip(cfg.asr_model_url),
+    fetchGunzip(cfg.vad_model_url),
+  ]);
+  const { instance } = await WebAssembly.instantiate(wasmBytes, {
+    env: { now_s: () => performance.now() / 1000 },
+  });
+  const x = instance.exports;
+  asrInst = x;
+  asrMem = x.memory;
+  const pAsr = writeWasmBytes(x, asrBytes);
+  const pVad = writeWasmBytes(x, vadBytes);
+  const pErr = x.tinyasr_alloc(512);
+  asrModelsPtr = x.tinyasr_load(pAsr, asrBytes.length, pVad, vadBytes.length, pErr, 512);
+  const errMsg = readCString(asrMem, pErr);
+  x.tinyasr_dealloc(pAsr, asrBytes.length);
+  x.tinyasr_dealloc(pVad, vadBytes.length);
+  x.tinyasr_dealloc(pErr, 512);
+  if (!asrModelsPtr) throw new Error("TinyASR load failed: " + errMsg);
+}
+
+function transcribePcm16k(pcm) {
+  const x = asrInst;
+  const t0 = performance.now();
+  const langBytes = new TextEncoder().encode("en\0");
+  const pLang = writeWasmBytes(x, langBytes);
+  const pErr = x.tinyasr_alloc(512);
+  const f = x.tinyasr_file_new(asrModelsPtr, pLang, 4, pErr, 512);
+  const errMsg = readCString(asrMem, pErr);
+  x.tinyasr_dealloc(pLang, langBytes.length);
+  x.tinyasr_dealloc(pErr, 512);
+  if (!f) throw new Error("tinyasr_file_new failed: " + errMsg);
+
+  const words = [];
+  const pAudio = x.tinyasr_alloc(pcm.length * 4);
+  new Float32Array(asrMem.buffer, pAudio, pcm.length).set(pcm);
+  x.tinyasr_file_push(f, pAudio, pcm.length);
+  x.tinyasr_dealloc(pAudio, pcm.length * 4);
+  x.tinyasr_file_finish(f);
+  for (let ptr; (ptr = x.tinyasr_file_next(f));) {
+    words.push(...JSON.parse(readCString(asrMem, ptr)));
+  }
+  x.tinyasr_file_free(f);
+  const text = words.map((w) => w.text).join(" ").replace(/\s+([.,?!])/g, "$1").trim();
+  const ms = Math.round(performance.now() - t0);
+  return { text, words, ms };
+}
+
+async function decodeTo16kMono(arrayBuffer) {
+  const ctx = new AudioContext({ sampleRate: 16000 });
+  const decoded = await ctx.decodeAudioData(arrayBuffer);
+  const mono = new Float32Array(decoded.length);
+  for (let c = 0; c < decoded.numberOfChannels; c++) {
+    const ch = decoded.getChannelData(c);
+    for (let i = 0; i < ch.length; i++) mono[i] += ch[i] / decoded.numberOfChannels;
+  }
+  await ctx.close();
+  return mono;
+}
+
+async function initFunctionGemma() {
+  setStatus(`Loading FunctionGemma-270M (${cfg.nlu_model_id}) via Transformers.js v4...`);
+  const { AutoTokenizer, AutoModelForCausalLM } = await import(
+    "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0"
+  );
+  const hasWebGPU = Boolean(navigator.gpu);
+  tokenizer = await AutoTokenizer.from_pretrained(cfg.nlu_model_id);
+  nluModel = await AutoModelForCausalLM.from_pretrained(cfg.nlu_model_id, {
+    dtype: "fp16",
+    device: hasWebGPU ? "webgpu" : "wasm",
+  });
+  nluReady = true;
+  $("backendBadge").textContent = `TinyASR WASM + FunctionGemma (${hasWebGPU ? "WebGPU" : "WASM"} fp16)`;
+}
+
+async function generateMode(transcript, mode, tools) {
+  const messages = [
+    { role: "developer", content: buildDeveloperPrompt(mode, new Date()) },
+    { role: "user", content: transcript },
+  ];
+  const prompt = tokenizer.apply_chat_template(messages, {
+    tools,
+    tokenize: false,
+    add_generation_prompt: true,
+  });
+  const inputs = tokenizer(prompt, { return_tensors: "pt" });
+  const t0 = performance.now();
+  const out = await nluModel.generate({
+    ...inputs,
+    max_new_tokens: 192,
+    do_sample: false,
+  });
+  const ms = Math.round(performance.now() - t0);
+  const gen = out.slice(null, [inputs.input_ids.dims[1], null]);
+  const raw = tokenizer.batch_decode(gen, { skip_special_tokens: false })[0]
+    .split("<end_of_turn>")[0]
+    .trim();
+  return { raw, calls: parseFunctionCalls(raw), ms };
+}
+
+async function runNlu(transcript) {
+  if (!nluReady || !transcript.trim()) return;
+  let schemas, tools;
+  try {
+    schemas = JSON.parse($("schemasEditor").value);
+    tools = JSON.parse($("toolsEditor").value);
+  } catch (e) {
+    setStatus("Invalid JSON in schema/tool editor: " + e.message);
+    return;
+  }
+  setStatus("Running STUD + STUA locally...");
+  const studRes = await generateMode(transcript, "stud", schemasToTools(schemas));
+  const studRecords = studRes.calls.map((c) => ({
+    type: c.name.startsWith(STUD_PREFIX) ? c.name.slice(STUD_PREFIX.length) : c.name,
+    data: c.arguments,
+  }));
+  $("studOut").textContent = JSON.stringify({ records: studRecords, latency_ms: studRes.ms }, null, 2);
+
+  const stuaRes = await generateMode(transcript, "stua", specsToTools(tools));
+  $("stuaOut").textContent = JSON.stringify({ actions: stuaRes.calls, latency_ms: stuaRes.ms }, null, 2);
+  setStatus(`Done — STUD ${studRes.ms} ms, STUA ${stuaRes.ms} ms (100% local).`);
+}
+
+$("loadBtn").onclick = async () => {
+  $("loadBtn").disabled = true;
+  try {
+    cfg = await fetch("./config.json").then((r) => r.json());
+    await initTinyASR();
+    await initFunctionGemma();
+    $("micBtn").disabled = false;
+    $("fileInput").disabled = false;
+    $("runBtn").disabled = false;
+    setStatus("Ready! Record your voice, upload audio, or click an example above.");
+  } catch (e) {
+    console.error(e);
+    setStatus("Load error: " + e.message);
+    $("loadBtn").disabled = false;
+  }
+};
+
+$("runBtn").onclick = () => {
+  const txt = $("transcriptInput").value.trim();
+  if (txt) {
+    $("sttOut").textContent = txt;
+    runNlu(txt);
+  }
+};
+
+$("fileInput").onchange = async (ev) => {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  setStatus(`Transcribing ${file.name} with TinyASR...`);
+  const pcm = await decodeTo16kMono(await file.arrayBuffer());
+  const res = transcribePcm16k(pcm);
+  $("transcriptInput").value = res.text;
+  $("sttOut").textContent = `${res.text}\n\n(TinyASR WASM: ${res.ms} ms)`;
+  await runNlu(res.text);
+};
+
+$("micBtn").onclick = async () => {
+  if (mediaRec && mediaRec.state === "recording") {
+    mediaRec.stop();
+    $("micBtn").classList.remove("recording");
+    $("micBtn").textContent = "● Record";
+    return;
+  }
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  recChunks = [];
+  mediaRec = new MediaRecorder(stream);
+  mediaRec.ondataavailable = (e) => recChunks.push(e.data);
+  mediaRec.onstop = async () => {
+    stream.getTracks().forEach((t) => t.stop());
+    setStatus("Transcribing recording with TinyASR...");
+    const blob = new Blob(recChunks, { type: mediaRec.mimeType });
+    const pcm = await decodeTo16kMono(await blob.arrayBuffer());
+    const res = transcribePcm16k(pcm);
+    $("transcriptInput").value = res.text;
+    $("sttOut").textContent = `${res.text}\n\n(TinyASR WASM: ${res.ms} ms)`;
+    await runNlu(res.text);
+  };
+  mediaRec.start();
+  $("micBtn").classList.add("recording");
+  $("micBtn").textContent = "■ Stop";
+  setStatus("Listening...");
+};
+</script>
+</body>
+</html>

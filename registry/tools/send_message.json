@@ -1,0 +1,28 @@
+{
+  "name": "send_message",
+  "description": "Send a text message to a contact.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "recipient": {
+        "type": "string"
+      },
+      "body": {
+        "type": "string"
+      },
+      "channel": {
+        "type": "string",
+        "enum": [
+          "sms",
+          "whatsapp",
+          "telegram",
+          "email"
+        ]
+      }
+    },
+    "required": [
+      "recipient",
+      "body"
+    ]
+  }
+}

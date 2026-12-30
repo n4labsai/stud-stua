@@ -1,0 +1,41 @@
+{
+  "name": "calendar_event",
+  "description": "A meeting, appointment or event with a time.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "start_datetime": {
+        "type": "string",
+        "description": "Local ISO-8601 datetime YYYY-MM-DDTHH:MM:SS, resolved against the reference time."
+      },
+      "end_datetime": {
+        "type": "string",
+        "description": "Local ISO-8601 datetime YYYY-MM-DDTHH:MM:SS, resolved against the reference time."
+      },
+      "duration_minutes": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "location": {
+        "type": "string"
+      },
+      "attendees": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "title",
+      "start_datetime"
+    ]
+  },
+  "examples": [
+    "dentist next tuesday at 3:30 for an hour",
+    "lunch with Priya and Tom on Friday at noon at Nopa"
+  ]
+}

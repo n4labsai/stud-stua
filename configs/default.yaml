@@ -1,0 +1,56 @@
+# Central configuration for STUD (Speech to Useful Data) and STUA (Speech to Useful Actions)
+
+project:
+  name: stud-stua
+  language: en
+
+models:
+  asr_base_repo: TelegramMessenger/TinyASR
+  asr_pack: en-ru-uk
+  asr_langs: "en,ru,uk"
+  asr_recipe: zipformer_tdt
+  nlu_base_repo: google/functiongemma-270m-it
+
+datagen:
+  text_model: gemini-helium
+  tts_model: gemini-3.8-flash-lite-tts
+  target_utterances: 20000
+  sample_rate: 16000
+  include_custom_domain_ratio: 0.15
+  no_action_ratio: 0.12
+  multi_intent_ratio: 0.15
+  val_ratio: 0.08
+  test_ratio: 0.10
+  replay_hours: 20.0
+  replay_weight: 0.50
+
+asr_training:
+  start_step: 1000
+  end_step: 5000
+  cooldown_steps: 1500
+  save_every: 500
+  lr_scale: 0.25
+  max_duration: 600
+  soup_last_k: 4
+  qat_steps: 1200
+  qat_lr_scale: 0.105
+  quant_scheme: "all=4g64,join=8,dec=8,embed=8"
+
+nlu_training:
+  epochs: 3
+  learning_rate: 5.0e-5
+  batch_size: 4
+  grad_accum: 8
+  max_seq_len: 1536
+  asr_noisy_mix_ratio: 0.70
+  include_mobile_actions: false
+  use_lora: false  # 270M fits cleanly in full fine-tuning on T4/L4/A100
+
+hf_publish:
+  # Leave username blank to auto-detect from `huggingface-cli login` / HF_TOKEN (`whoami()`)
+  username: ""
+  asr_repo_name: stud-stua-asr-en
+  nlu_repo_name: stud-stua-functiongemma-270m
+  dataset_repo_name: stud-stua-synth-en
+  space_repo_name: stud-stua-demo
+  private: false

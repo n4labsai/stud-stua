@@ -1,0 +1,25 @@
+{
+  "name": "note",
+  "description": "Free-form information worth saving verbatim.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "content": {
+        "type": "string"
+      },
+      "tags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "content"
+    ]
+  },
+  "examples": [
+    "note that the wifi password at the cabin is pinecone42",
+    "idea for the app: let users share lists"
+  ]
+}

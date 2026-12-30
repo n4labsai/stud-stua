@@ -1,0 +1,35 @@
+{
+  "name": "reminder",
+  "description": "A thing the speaker wants to be reminded of.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string",
+        "description": "What to be reminded about, short imperative phrase."
+      },
+      "due_datetime": {
+        "type": "string",
+        "description": "Local ISO-8601 datetime YYYY-MM-DDTHH:MM:SS, resolved against the reference time."
+      },
+      "recurrence": {
+        "type": "string",
+        "enum": [
+          "none",
+          "daily",
+          "weekdays",
+          "weekly",
+          "monthly",
+          "yearly"
+        ]
+      }
+    },
+    "required": [
+      "text"
+    ]
+  },
+  "examples": [
+    "remind me to call mom tomorrow at 6",
+    "don't let me forget the rent on the first of every month"
+  ]
+}

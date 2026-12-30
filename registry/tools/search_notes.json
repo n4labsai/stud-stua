@@ -1,0 +1,15 @@
+{
+  "name": "search_notes",
+  "description": "Search the user's notes and return matches.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "query"
+    ]
+  }
+}

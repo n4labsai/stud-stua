@@ -1,0 +1,27 @@
+{
+  "name": "fact",
+  "description": "Any other durable fact (preference, attribute, plan) as subject/attribute/value.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "subject": {
+        "type": "string"
+      },
+      "attribute": {
+        "type": "string"
+      },
+      "value": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "subject",
+      "attribute",
+      "value"
+    ]
+  },
+  "examples": [
+    "my sister's birthday is March 3rd",
+    "Leo is allergic to peanuts"
+  ]
+}

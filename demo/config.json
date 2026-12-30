@@ -1,0 +1,6 @@
+{
+  "asr_model_url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/en-ru-uk.tzf.gz",
+  "vad_model_url": "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/silero_vad.onnx.gz",
+  "wasm_url": "https://dkaraush.github.io/tinyasr/web/tinyasr.wasm",
+  "nlu_model_id": "onnx-community/functiongemma-270m-it-ONNX"
+}

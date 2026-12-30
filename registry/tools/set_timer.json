@@ -1,0 +1,19 @@
+{
+  "name": "set_timer",
+  "description": "Start a countdown timer.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "duration_seconds": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "label": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "duration_seconds"
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "create_reminder",
+  "description": "Create a reminder that fires at a time.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string"
+      },
+      "datetime": {
+        "type": "string",
+        "description": "Local ISO-8601 datetime YYYY-MM-DDTHH:MM:SS, resolved against the reference time."
+      },
+      "recurrence": {
+        "type": "string",
+        "enum": [
+          "none",
+          "daily",
+          "weekdays",
+          "weekly",
+          "monthly",
+          "yearly"
+        ]
+      }
+    },
+    "required": [
+      "text",
+      "datetime"
+    ]
+  }
+}

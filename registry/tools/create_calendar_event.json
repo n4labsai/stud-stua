@@ -1,0 +1,33 @@
+{
+  "name": "create_calendar_event",
+  "description": "Add an event to the calendar.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "start_datetime": {
+        "type": "string",
+        "description": "Local ISO-8601 datetime YYYY-MM-DDTHH:MM:SS, resolved against the reference time."
+      },
+      "end_datetime": {
+        "type": "string",
+        "description": "Local ISO-8601 datetime YYYY-MM-DDTHH:MM:SS, resolved against the reference time."
+      },
+      "location": {
+        "type": "string"
+      },
+      "attendees": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "title",
+      "start_datetime"
+    ]
+  }
+}

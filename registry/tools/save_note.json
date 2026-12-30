@@ -1,0 +1,21 @@
+{
+  "name": "save_note",
+  "description": "Save a note.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "content": {
+        "type": "string"
+      },
+      "tags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "content"
+    ]
+  }
+}

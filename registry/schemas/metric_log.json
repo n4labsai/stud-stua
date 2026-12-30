@@ -1,0 +1,31 @@
+{
+  "name": "metric_log",
+  "description": "A measured quantity about the speaker (health, fitness, habits).",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "metric": {
+        "type": "string",
+        "description": "e.g. weight, steps, sleep, run_distance, water, mood."
+      },
+      "value": {
+        "type": "number"
+      },
+      "unit": {
+        "type": "string"
+      },
+      "date": {
+        "type": "string",
+        "description": "Local ISO date YYYY-MM-DD, resolved against the reference time."
+      }
+    },
+    "required": [
+      "metric",
+      "value"
+    ]
+  },
+  "examples": [
+    "I ran 5k this morning",
+    "slept about six and a half hours"
+  ]
+}

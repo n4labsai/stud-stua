@@ -1,0 +1,37 @@
+{
+  "name": "log_expense",
+  "description": "Record an expense in the budget.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "amount": {
+        "type": "number"
+      },
+      "currency": {
+        "type": "string"
+      },
+      "merchant": {
+        "type": "string"
+      },
+      "category": {
+        "type": "string",
+        "enum": [
+          "food",
+          "groceries",
+          "transport",
+          "housing",
+          "utilities",
+          "shopping",
+          "health",
+          "entertainment",
+          "travel",
+          "other"
+        ]
+      }
+    },
+    "required": [
+      "amount",
+      "currency"
+    ]
+  }
+}

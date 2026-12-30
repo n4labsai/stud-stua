@@ -1,0 +1,35 @@
+{
+  "name": "todo",
+  "description": "A task without a precise time.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "task": {
+        "type": "string"
+      },
+      "due_date": {
+        "type": "string",
+        "description": "Local ISO date YYYY-MM-DD, resolved against the reference time."
+      },
+      "priority": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "list": {
+        "type": "string",
+        "description": "List name, e.g. groceries, work, home."
+      }
+    },
+    "required": [
+      "task"
+    ]
+  },
+  "examples": [
+    "add milk and eggs to the grocery list",
+    "I need to renew my passport sometime this month, it's urgent"
+  ]
+}

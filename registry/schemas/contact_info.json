@@ -1,0 +1,29 @@
+{
+  "name": "contact_info",
+  "description": "Contact details about a person.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "phone": {
+        "type": "string",
+        "description": "Digits with optional leading +, no spaces."
+      },
+      "email": {
+        "type": "string"
+      },
+      "relation": {
+        "type": "string",
+        "description": "e.g. friend, plumber, boss, sister."
+      }
+    },
+    "required": [
+      "name"
+    ]
+  },
+  "examples": [
+    "my new plumber is Dave, his number is 415 555 0199"
+  ]
+}

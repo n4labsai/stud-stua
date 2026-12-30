@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stud-stua"
+version = "0.1.0"
+description = "STUD (Speech to Useful Data) & STUA (Speech to Useful Actions): TinyASR + FunctionGemma-270M on-device pipeline"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+dependencies = [
+  "pyyaml>=6.0",
+  "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+datagen = [
+  "google-genai>=3.8.0",
+  "soundfile>=0.12",
+  "scipy>=1.11",
+  "datasets>=3.0",
+  "tqdm>=4.66",
+]
+nlu = [
+  "torch>=2.4",
+  "transformers>=4.51",
+  "trl>=0.16",
+  "datasets>=3.0",
+  "accelerate>=1.0",
+  "peft>=0.14",
+  "huggingface-hub>=0.28",
+]
+export = [
+  "optimum[onnxruntime]>=1.24",
+  "onnx>=1.16",
+  "onnxruntime>=1.20",
+  "huggingface-hub>=0.28",
+]
+dev = [
+  "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["stud*"]
