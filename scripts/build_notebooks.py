@@ -73,14 +73,27 @@ else:
 !pip install -q -e "/content/stud-stua[datagen]" """
         ),
         code(
-            """# Load API keys from Colab Secrets
-from google.colab import userdata
+            """# Load API keys (uses Colab Secrets if set, otherwise prompts safely via masked input — great on mobile!)
+import getpass
 
-os.environ["GEMINI_API_KEY"] = userdata.get("GEMINI_API_KEY")
-try:
-    os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
-except Exception:
-    print("HF_TOKEN not set yet (optional in Notebook 01).")
+def get_secret(name: str, required: bool = True) -> str:
+    try:
+        from google.colab import userdata
+        val = userdata.get(name)
+        if val:
+            return val.strip()
+    except Exception:
+        pass
+    if os.environ.get(name):
+        return os.environ[name].strip()
+    if required:
+        return getpass.getpass(f"Paste {name} (input hidden): ").strip()
+    return ""
+
+os.environ["GEMINI_API_KEY"] = get_secret("GEMINI_API_KEY", required=True)
+hf_tok = get_secret("HF_TOKEN", required=False)
+if hf_tok:
+    os.environ["HF_TOKEN"] = hf_tok
 print("GEMINI_API_KEY loaded:", bool(os.environ.get("GEMINI_API_KEY")))"""
         ),
         md("## Step 1: Generate text + STUD/STUA labels with `gemini-helium`\nStart with `UTTERANCE_COUNT = 500` for a quick ~$0.50 test run, or `10000`–`20000` for full fine-tuning."),
@@ -296,9 +309,8 @@ Fine-tunes [`google/functiongemma-270m-it`](https://huggingface.co/google/functi
 3. Runtime: **T4**, **L4**, or **A100** GPU (~10–25 minutes)."""
         ),
         code(
-            """import os, torch
+            """import getpass, os, torch
 from pathlib import Path
-from google.colab import userdata
 
 USE_DRIVE = True  #@param {type:"boolean"}
 WORK_DIR = Path("/content/drive/MyDrive/stud-stua-work") if USE_DRIVE else Path("/content/stud-stua-work")
@@ -306,7 +318,17 @@ if USE_DRIVE:
     from google.colab import drive
     drive.mount("/content/drive")
 
-os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")
+def get_secret(name: str) -> str:
+    try:
+        from google.colab import userdata
+        val = userdata.get(name)
+        if val:
+            return val.strip()
+    except Exception:
+        pass
+    return os.environ.get(name) or getpass.getpass(f"Paste {name} (input hidden): ").strip()
+
+os.environ["HF_TOKEN"] = get_secret("HF_TOKEN")
 print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU")"""
         ),
         code(
@@ -394,9 +416,8 @@ NB_04 = make_nb(
    - `<you>/stud-stua-demo` (browser-only static Space)"""
         ),
         code(
-            """import os
+            """import getpass, os
 from pathlib import Path
-from google.colab import userdata
 
 USE_DRIVE = True  #@param {type:"boolean"}
 WORK_DIR = Path("/content/drive/MyDrive/stud-stua-work") if USE_DRIVE else Path("/content/stud-stua-work")
@@ -404,7 +425,17 @@ if USE_DRIVE:
     from google.colab import drive
     drive.mount("/content/drive")
 
-os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")"""
+def get_secret(name: str) -> str:
+    try:
+        from google.colab import userdata
+        val = userdata.get(name)
+        if val:
+            return val.strip()
+    except Exception:
+        pass
+    return os.environ.get(name) or getpass.getpass(f"Paste {name} (input hidden): ").strip()
+
+os.environ["HF_TOKEN"] = get_secret("HF_TOKEN")"""
         ),
         code(
             """REPO_DIR = Path("/content/stud-stua")
