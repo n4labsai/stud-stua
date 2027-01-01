@@ -47,8 +47,8 @@ nlu_training:
   use_lora: false  # 270M fits cleanly in full fine-tuning on T4/L4/A100
 
 hf_publish:
-  # Leave username blank to auto-detect from `huggingface-cli login` / HF_TOKEN (`whoami()`)
-  username: ""
+  # Auto-detected from HF_TOKEN via whoami(); defaults to N4labs
+  username: "N4labs"
   asr_repo_name: stud-stua-asr-en
   nlu_repo_name: stud-stua-functiongemma-270m
   dataset_repo_name: stud-stua-synth-en

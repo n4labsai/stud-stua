@@ -7,6 +7,8 @@ from typing import Any
 
 NB_DIR = Path(__file__).resolve().parents[1] / "notebooks"
 
+HF_DATASET_DEFAULT = "N4labs/stud-stua-synth-en"
+
 
 def md(text: str) -> dict[str, Any]:
     return {
@@ -40,21 +42,17 @@ def make_nb(cells: list[dict[str, Any]], gpu: bool = False) -> dict[str, Any]:
 NB_01 = make_nb(
     [
         md(
-            """# 01 — Generate STUD / STUA Synthetic Voice Dataset
+            f"""# 01 — (Optional) Generate Extra STUD / STUA Data with Gemini
 
-Generates natural spoken English utterances paired with:
-- **STUD** (Speech to Useful Data): validated typed JSON records (`reminder`, `calendar_event`, `todo`, `note`, `contact_info`, `expense`, `metric_log`, `fact`, plus custom pluggable schemas)
-- **STUA** (Speech to Useful Actions): validated function calls (`create_reminder`, `create_calendar_event`, `add_todo`, `save_note`, `send_message`, `call_contact`, `set_timer`, `set_alarm`, `log_expense`, `create_contact`, `search_notes`, plus custom tools)
-- **16 kHz mono WAV audio** via Gemini 3.8 TTS across 30 voices with phone/room augmentation
-- **General English speech replay** (LibriSpeech) so TinyASR keeps strong general English accuracy
+**Note:** A ready-to-train 2,400-row dataset is already live at [`{HF_DATASET_DEFAULT}`](https://huggingface.co/datasets/{HF_DATASET_DEFAULT})!
+You can **skip this notebook** and jump straight to **Notebook 02** (TinyASR) or **Notebook 03** (FunctionGemma STUD/STUA).
 
-**Runtime:** CPU is fine. Add `GEMINI_API_KEY` (required) and `HF_TOKEN` (optional) in Colab Secrets (key icon on the left)."""
+Run this notebook only if you want to generate even more utterances with `gemini-helium` + `gemini-3.8-flash-lite-tts` using a Google AI Studio API key (`https://aistudio.google.com/apikey`)."""
         ),
         code(
             """import os
 from pathlib import Path
 
-# Mount Google Drive so data survives Colab session restarts
 USE_DRIVE = True  #@param {type:"boolean"}
 WORK_DIR = Path("/content/drive/MyDrive/stud-stua-work") if USE_DRIVE else Path("/content/stud-stua-work")
 if USE_DRIVE:
@@ -64,8 +62,7 @@ WORK_DIR.mkdir(parents=True, exist_ok=True)
 print("Working directory:", WORK_DIR)"""
         ),
         code(
-            """# Clone repo & install datagen dependencies
-REPO_DIR = Path("/content/stud-stua")
+            """REPO_DIR = Path("/content/stud-stua")
 if not REPO_DIR.exists():
     !git clone https://github.com/n4labsai/stud-stua.git /content/stud-stua
 else:
@@ -73,7 +70,7 @@ else:
 !pip install -q -e "/content/stud-stua[datagen]" """
         ),
         code(
-            """# Load API keys (uses Colab Secrets if set, otherwise prompts safely via masked input — great on mobile!)
+            """# Load API keys (uses Colab Secrets if set, otherwise prompts safely via masked input)
 import getpass
 
 def get_secret(name: str, required: bool = True) -> str:
@@ -96,7 +93,7 @@ if hf_tok:
     os.environ["HF_TOKEN"] = hf_tok
 print("GEMINI_API_KEY loaded:", bool(os.environ.get("GEMINI_API_KEY")))"""
         ),
-        md("## Step 1: Generate text + STUD/STUA labels with `gemini-helium`\nStart with `UTTERANCE_COUNT = 500` for a quick ~$0.50 test run, or `10000`–`20000` for full fine-tuning."),
+        md("## Step 1: Generate text + STUD/STUA labels with `gemini-helium`"),
         code(
             """UTTERANCE_COUNT = 1000  #@param {type:"integer"}
 TEXT_MODEL = "gemini-helium"  #@param {type:"string"}
@@ -122,23 +119,6 @@ for split in ("train", "val", "test"):
       --model "{TTS_MODEL}" \\
       --workers 6"""
         ),
-        md("## Step 3: Export general English replay slice (LibriSpeech)\nMixing ~50% general English replay into TinyASR prevents catastrophic forgetting."),
-        code(
-            """REPLAY_HOURS = 5.0  #@param {type:"number"}
-
-!python3 -m stud.datagen.mix_public export \\
-  --out-dir "{WORK_DIR}/data/replay" \\
-  --dataset openslr/librispeech_asr \\
-  --config clean \\
-  --split train.100 \\
-  --max-hours {REPLAY_HOURS}"""
-        ),
-        code(
-            """# Sanity check counts
-for p in sorted((WORK_DIR / "data").rglob("*.jsonl")):
-    n = sum(1 for _ in p.open())
-    print(f"{p.relative_to(WORK_DIR)}: {n} rows")"""
-        ),
     ],
     gpu=False,
 )
@@ -146,41 +126,92 @@ for p in sorted((WORK_DIR / "data").rglob("*.jsonl")):
 NB_02 = make_nb(
     [
         md(
-            """# 02 — Fine-Tune Telegram TinyASR (`en-ru-uk` Zipformer+TDT) & Export INT4 `.tzf.gz`
+            f"""# 02 — Fine-Tune Telegram TinyASR (`en-ru-uk` Zipformer+TDT) & Export INT4 `.tzf.gz`
 
-Fine-tunes `TelegramMessenger/TinyASR` (`en-ru-uk` float32 checkpoint) on our personal-assistant + custom-domain speech mixed with general English replay, averages cooldown checkpoints, runs INT4 QAT, exports `stud-stua-en.tzf.gz` (~32 MiB), and runs the fine-tuned ASR over our training splits to produce **real ASR-noisified transcripts** for Notebook 03 (FunctionGemma).
+Fine-tunes `TelegramMessenger/TinyASR` (`en-ru-uk` float32 checkpoint) on:
+- **Real human personal-assistant speech** (`qmeeus/slurp`, 177 real speakers)
+- **Synthesized multi-voice audio** for our STUD/STUA dataset ([`{HF_DATASET_DEFAULT}`](https://huggingface.co/datasets/{HF_DATASET_DEFAULT})) via free `edge-tts`
+- **General English replay** (`openslr/librispeech_asr`) to prevent forgetting
 
-**Runtime:** Colab **L4** or **A100** GPU (T4 works with smaller `--max-duration 250`)."""
+No Gemini API key required!
+
+**Runtime:** Colab **L4** or **A100** GPU (T4 also works with `MAX_DURATION = 250`)."""
         ),
         code(
             """import os, sys, torch
 from pathlib import Path
 
 USE_DRIVE = True  #@param {type:"boolean"}
+HF_DATASET = "N4labs/stud-stua-synth-en"  #@param {type:"string"}
 WORK_DIR = Path("/content/drive/MyDrive/stud-stua-work") if USE_DRIVE else Path("/content/stud-stua-work")
 if USE_DRIVE:
     from google.colab import drive
     drive.mount("/content/drive")
+WORK_DIR.mkdir(parents=True, exist_ok=True)
 
-print("PyTorch:", torch.__version__, "| CUDA:", torch.version.cuda, "| GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU")"""
+print("PyTorch:", torch.__version__, "| CUDA:", torch.version.cuda, "| GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU")
+assert torch.cuda.is_available(), "Switch to GPU: tap ▾ next to Connect -> Change runtime type -> L4 or T4 GPU -> Save." """
         ),
         code(
-            """# Clone stud-stua & upstream icefall
+            """# Clone stud-stua & upstream icefall, install audio + ASR deps
 REPO_DIR = Path("/content/stud-stua")
 if not REPO_DIR.exists():
     !git clone https://github.com/n4labsai/stud-stua.git /content/stud-stua
 else:
     !git -C /content/stud-stua pull --ff-only
-!pip install -q -e /content/stud-stua huggingface-hub safetensors sentencepiece soundfile lhotse tensorboard
+!pip install -q -e /content/stud-stua huggingface-hub datasets edge-tts safetensors sentencepiece soundfile scipy lhotse tensorboard
 
 ICEFALL_DIR = Path("/content/icefall")
 if not ICEFALL_DIR.exists():
     !git clone --depth 1 https://github.com/k2-fsa/icefall.git /content/icefall
 !pip install -q -e /content/icefall --no-deps"""
         ),
+        md("## Step 1: Pull STUD/STUA text dataset from Hugging Face & build 16 kHz audio (SLURP + edge-tts + LibriSpeech replay)"),
+        code(
+            """from huggingface_hub import snapshot_download
+
+if not (WORK_DIR / "data/text/train.jsonl").exists():
+    snapshot_download(repo_id=HF_DATASET, repo_type="dataset", local_dir=str(WORK_DIR / "data"))
+print("Text splits ready:", sorted(p.name for p in (WORK_DIR / "data/text").glob("*.jsonl")))"""
+        ),
+        code(
+            """SLURP_TRAIN_CLIPS = 2000  #@param {type:"integer"}
+SLURP_VAL_CLIPS = 250     #@param {type:"integer"}
+TTS_TRAIN_LIMIT = 800     #@param {type:"integer"}
+REPLAY_HOURS = 3.0        #@param {type:"number"}
+
+# 1) Real human voice-assistant audio (SLURP)
+if not (WORK_DIR / "data/audio/slurp_train_asr.jsonl").exists():
+    !python3 -m stud.datagen.gen_audio_slurp slurp --out-dir "{WORK_DIR}/data/audio" --split train --max-clips {SLURP_TRAIN_CLIPS}
+if not (WORK_DIR / "data/audio/slurp_val_asr.jsonl").exists():
+    !python3 -m stud.datagen.gen_audio_slurp slurp --out-dir "{WORK_DIR}/data/audio" --split val --max-clips {SLURP_VAL_CLIPS}
+
+# 2) Multi-voice neural TTS for our custom STUD/STUA transcripts (train + val + test)
+for split, lim in (("train", TTS_TRAIN_LIMIT), ("val", 200), ("test", 250)):
+    out_m = WORK_DIR / f"data/audio/{split}_tts_asr.jsonl"
+    if not out_m.exists():
+        !python3 -m stud.datagen.gen_audio_slurp edge-tts \\
+          --input "{WORK_DIR}/data/text/{split}.jsonl" \\
+          --audio-dir "{WORK_DIR}/data/audio/{split}" \\
+          --out-manifest "{out_m}" \\
+          --limit {lim}
+
+# 3) Combine SLURP + custom TTS manifests for TinyASR training/validation
+for split in ("train", "val"):
+    combined = WORK_DIR / f"data/audio/{split}_asr.jsonl"
+    with combined.open("w") as out_f:
+        for part in (WORK_DIR / f"data/audio/slurp_{split}_asr.jsonl", WORK_DIR / f"data/audio/{split}_tts_asr.jsonl"):
+            if part.exists():
+                out_f.write(part.read_text())
+    print(split, "combined clips:", sum(1 for _ in combined.open()))
+
+# 4) General English replay (LibriSpeech)
+if not (WORK_DIR / "data/replay/replay.jsonl").exists():
+    !python3 -m stud.datagen.mix_public export --out-dir "{WORK_DIR}/data/replay" --max-hours {REPLAY_HOURS}"""
+        ),
         md(
-            """## Step 1: Install matching `k2` CUDA wheel
-`k2` must match Colab's exact PyTorch + CUDA versions. The cell below auto-detects them and pulls the matching prebuilt wheel from `https://k2-fsa.github.io/k2/cuda.html`."""
+            """## Step 2: Install matching `k2` CUDA wheel
+`k2` must match Colab's exact PyTorch + CUDA versions. If Colab recently bumped PyTorch ahead of `k2` wheels, check the diagnostic printout below."""
         ),
         code(
             """import subprocess, torch
@@ -193,21 +224,15 @@ try:
     import k2
     print("k2 already installed:", k2.__version__)
 except ImportError:
-    cmd = [
-        sys.executable, "-m", "pip", "install",
-        "-f", "https://k2-fsa.github.io/k2/cuda.html",
-        "k2",
-    ]
-    res = subprocess.run(cmd)
+    res = subprocess.run([sys.executable, "-m", "pip", "install", "-f", "https://k2-fsa.github.io/k2/cuda.html", "k2"])
     if res.returncode != 0:
-        print("\\n[!] Prebuilt k2 wheel did not match Colab's default PyTorch version.")
-        print("Fix: check https://k2-fsa.github.io/k2/cuda.html for the latest supported torch+cuda combo,")
-        print("pin torch/torchaudio to that version, restart runtime, and re-run this cell.")
+        print("\\n[!] No prebuilt k2 wheel matched this Colab torch+cuda version.")
+        print("Paste the 'Looking for k2 matching ...' line above into chat and I'll pin the matching wheel.")
         raise SystemExit(1)
     import k2
     print("Installed k2:", k2.__version__)"""
         ),
-        md("## Step 2: Download TinyASR float32 checkpoint (`en-ru-uk`) & build Lhotse cuts"),
+        md("## Step 3: Download TinyASR float32 checkpoint (`en-ru-uk`) & build Lhotse cuts"),
         code(
             """TINYASR_DIR = Path("/content/work/tinyasr_hf")
 !python3 -m stud.asr.prepare_tinyasr download --work-dir /content/work --pack en-ru-uk
@@ -221,26 +246,13 @@ except ImportError:
   --cuts-dir /content/work/cuts \\
   --lang en"""
         ),
-        md("## Step 3: Dry-run, then fine-tune Zipformer+TDT"),
+        md("## Step 4: Fine-tune Zipformer+TDT"),
         code(
             """START_STEP = 1000  #@param {type:"integer"}
 END_STEP = 3500    #@param {type:"integer"}
 COOLDOWN = 1000    #@param {type:"integer"}
 MAX_DURATION = 400 #@param {type:"integer"}
 
-# 1) Inspect command first
-!python3 -m stud.asr.prepare_tinyasr finetune \\
-  --tinyasr-dir "{TINYASR_DIR}" \\
-  --exp-dir "{WORK_DIR}/exp/asr_float" \\
-  --mix-json /content/work/cuts/mix.json \\
-  --val-cuts /content/work/cuts/valid.jsonl.gz \\
-  --icefall-root /content/icefall \\
-  --pack en-ru-uk --langs en,ru,uk --recipe zipformer_tdt \\
-  --start-step {START_STEP} --end-step {END_STEP} --cooldown {COOLDOWN} \\
-  --max-duration {MAX_DURATION} --dry-run"""
-        ),
-        code(
-            """# 2) Execute fine-tuning (remove old exp dir first if re-running)
 !rm -rf "{WORK_DIR}/exp/asr_float"
 !python3 -m stud.asr.prepare_tinyasr finetune \\
   --tinyasr-dir "{TINYASR_DIR}" \\
@@ -252,7 +264,7 @@ MAX_DURATION = 400 #@param {type:"integer"}
   --start-step {START_STEP} --end-step {END_STEP} --cooldown {COOLDOWN} \\
   --max-duration {MAX_DURATION} --lr-scale 0.25 --save-every 500"""
         ),
-        md("## Step 4: Average cooldown checkpoints, run INT4 QAT, export `stud-stua-en.tzf.gz`"),
+        md("## Step 5: Average cooldown checkpoints, run INT4 QAT, export `stud-stua-en.tzf.gz`"),
         code(
             """QAT_STEPS = 800  #@param {type:"integer"}
 !rm -rf "{WORK_DIR}/exp/asr_qat"
@@ -270,15 +282,12 @@ MAX_DURATION = 400 #@param {type:"integer"}
 
 !ls -lh "{WORK_DIR}/outputs/asr/stud-stua-en.tzf.gz" """
         ),
-        md("## Step 5: Build native `libtinyasr.so` & generate real ASR transcripts for Stage B"),
+        md("## Step 6: Build native `libtinyasr.so` & generate real TinyASR transcripts for Notebook 03"),
         code(
-            """# Install Rust toolchain if absent, then build libtinyasr.so (~25 seconds)
-!which cargo || (curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y)
+            """!which cargo || (curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y)
 os.environ["PATH"] = f"{Path.home()}/.cargo/bin:" + os.environ["PATH"]
-!bash /content/stud-stua/stud/asr/build_native.sh "{WORK_DIR}/libtinyasr.so" """
-        ),
-        code(
-            """# Transcribe our train/val/test WAVs with our fine-tuned TinyASR for realistic Stage B training
+!bash /content/stud-stua/stud/asr/build_native.sh "{WORK_DIR}/libtinyasr.so"
+
 for split in ("train", "val", "test"):
     !python3 -m stud.datagen.asr_noisify \\
       --input "{WORK_DIR}/data/text/{split}.jsonl" \\
@@ -296,27 +305,27 @@ for split in ("train", "val", "test"):
 NB_03 = make_nb(
     [
         md(
-            """# 03 — Fine-Tune FunctionGemma-270M for Unified STUD + STUA
+            f"""# 03 — Fine-Tune FunctionGemma-270M for Unified STUD + STUA
 
-Fine-tunes [`google/functiongemma-270m-it`](https://huggingface.co/google/functiongemma-270m-it) on clean + ASR-noisified transcripts so a single 270M model handles both:
+Fine-tunes [`google/functiongemma-270m-it`](https://huggingface.co/google/functiongemma-270m-it) directly from [`{HF_DATASET_DEFAULT}`](https://huggingface.co/datasets/{HF_DATASET_DEFAULT}) (or your real TinyASR-noisified splits from Notebook 02 if already on Drive) so a single 270M model handles both:
 - **STUD** (Speech to Useful Data) → typed JSON records
 - **STUA** (Speech to Useful Actions) → validated function calls
 - **Custom pluggable schemas & tools** dropped into the prompt at runtime
 
-**Prerequisites:**
-1. Accept the Gemma license at https://huggingface.co/google/functiongemma-270m-it
-2. Add your Hugging Face token (`Write` permission) as `HF_TOKEN` in Colab Secrets.
-3. Runtime: **T4**, **L4**, or **A100** GPU (~10–25 minutes)."""
+**You can run this notebook FIRST (~15 min on a T4 or L4 GPU)!**
+Only needs your **`HF_TOKEN`** (accept license at https://huggingface.co/google/functiongemma-270m-it)."""
         ),
         code(
             """import getpass, os, torch
 from pathlib import Path
 
 USE_DRIVE = True  #@param {type:"boolean"}
+HF_DATASET = "N4labs/stud-stua-synth-en"  #@param {type:"string"}
 WORK_DIR = Path("/content/drive/MyDrive/stud-stua-work") if USE_DRIVE else Path("/content/stud-stua-work")
 if USE_DRIVE:
     from google.colab import drive
     drive.mount("/content/drive")
+WORK_DIR.mkdir(parents=True, exist_ok=True)
 
 def get_secret(name: str) -> str:
     try:
@@ -329,7 +338,8 @@ def get_secret(name: str) -> str:
     return os.environ.get(name) or getpass.getpass(f"Paste {name} (input hidden): ").strip()
 
 os.environ["HF_TOKEN"] = get_secret("HF_TOKEN")
-print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU")"""
+print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU")
+assert torch.cuda.is_available(), "Switch to GPU: tap ▾ next to Connect -> Change runtime type -> T4 or L4 GPU -> Save." """
         ),
         code(
             """REPO_DIR = Path("/content/stud-stua")
@@ -339,26 +349,28 @@ else:
     !git -C /content/stud-stua pull --ff-only
 !pip install -q -e "/content/stud-stua[nlu]"
 
-from huggingface_hub import login
-login(token=os.environ["HF_TOKEN"])"""
+from huggingface_hub import login, snapshot_download
+login(token=os.environ["HF_TOKEN"])
+
+# Pull pre-generated STUD/STUA dataset from Hugging Face if not already on Drive
+if not (WORK_DIR / "data/sft/sft_train.jsonl").exists() and not (WORK_DIR / "data/text_asr/train.jsonl").exists():
+    snapshot_download(repo_id=HF_DATASET, repo_type="dataset", local_dir=str(WORK_DIR / "data"))
+print("Data ready under:", WORK_DIR / "data")"""
         ),
-        md("## Step 1: Build unified STUD + STUA prompt-completion dataset\nUses real TinyASR transcripts from Notebook 02 if available; otherwise applies simulated ASR noise so you can also train Stage B standalone first!"),
+        md("## Step 1: Prepare unified STUD + STUA SFT splits\nRebuilds SFT splits if real TinyASR transcripts from Notebook 02 exist; otherwise uses the pre-built `sft/` splits downloaded from Hugging Face."),
         code(
-            """asr_dir = WORK_DIR / "data" / "text_asr"
-if not (asr_dir / "train.jsonl").exists():
-    print("No TinyASR-noisified files yet -> generating simulated ASR transcripts from data/text...")
-    for split in ("train", "val", "test"):
-        src = WORK_DIR / "data" / "text" / f"{split}.jsonl"
-        if src.exists():
-            !python3 -m stud.datagen.asr_noisify --input "{src}" --output "{asr_dir}/{split}.jsonl" --simulate
+            """sft_train = WORK_DIR / "data/sft/sft_train.jsonl"
+asr_train = WORK_DIR / "data/text_asr/train.jsonl"
+if asr_train.exists() and (not sft_train.exists() or asr_train.stat().st_mtime > sft_train.stat().st_mtime):
+    !python3 -m stud.nlu.dataset \\
+      --registry /content/stud-stua/registry \\
+      --in-dir "{WORK_DIR}/data/text_asr" \\
+      --out-dir "{WORK_DIR}/data/sft" \\
+      --asr-noisy-ratio 0.70
 
-!python3 -m stud.nlu.dataset \\
-  --registry /content/stud-stua/registry \\
-  --in-dir "{asr_dir}" \\
-  --out-dir "{WORK_DIR}/data/sft" \\
-  --asr-noisy-ratio 0.70
-
-!head -n 2 "{WORK_DIR}/data/sft/sft_train.jsonl" """
+for split in ("train", "val", "test"):
+    p = WORK_DIR / f"data/sft/sft_{split}.jsonl"
+    print(f"sft_{split}.jsonl:", sum(1 for _ in p.open()), "examples")"""
         ),
         md("## Step 2: Fine-tune `google/functiongemma-270m-it` (completion-only loss)"),
         code(
@@ -405,21 +417,21 @@ for s in samples:
 NB_04 = make_nb(
     [
         md(
-            """# 04 — End-to-End Evaluation, Browser ONNX Export & Hugging Face Upload
+            f"""# 04 — End-to-End Evaluation, Browser ONNX Export & Hugging Face Upload
 
-1. Evaluates **TinyASR baseline vs fine-tuned** (WER, CER, realtime speed) and **end-to-end audio → STUD & STUA accuracy**.
-2. Exports fine-tuned FunctionGemma-270M to **Transformers.js v4 ONNX** (`fp16` for WebGPU/WASM fidelity + `q8` for compact CPU).
-3. Uploads everything cleanly under your Hugging Face account (username auto-detected from `HF_TOKEN`):
-   - `<you>/stud-stua-asr-en`
-   - `<you>/stud-stua-functiongemma-270m`
-   - `<you>/stud-stua-synth-en`
-   - `<you>/stud-stua-demo` (browser-only static Space)"""
+1. Evaluates your fine-tuned **FunctionGemma-270M** (STUD + STUA) — plus **TinyASR baseline vs fine-tuned** if Notebook 02 was run.
+2. Exports fine-tuned FunctionGemma-270M to **Transformers.js v4 ONNX** (`fp16` + `q8`).
+3. Uploads everything cleanly under your Hugging Face account (`N4labs`):
+   - `N4labs/stud-stua-functiongemma-270m`
+   - `N4labs/stud-stua-asr-en` *(if Notebook 02 finished)*
+   - `N4labs/stud-stua-demo` *(live 100% browser Space!)*"""
         ),
         code(
             """import getpass, os
 from pathlib import Path
 
 USE_DRIVE = True  #@param {type:"boolean"}
+HF_DATASET = "N4labs/stud-stua-synth-en"  #@param {type:"string"}
 WORK_DIR = Path("/content/drive/MyDrive/stud-stua-work") if USE_DRIVE else Path("/content/stud-stua-work")
 if USE_DRIVE:
     from google.colab import drive
@@ -445,27 +457,37 @@ else:
     !git -C /content/stud-stua pull --ff-only
 !pip install -q -e "/content/stud-stua[nlu,export]" onnxconverter-common
 
-from huggingface_hub import HfApi, login
+from huggingface_hub import HfApi, login, snapshot_download
 login(token=os.environ["HF_TOKEN"])
 HF_USER = HfApi().whoami()["name"]
-print("Authenticated Hugging Face user:", HF_USER)"""
-        ),
-        md("## Step 1: End-to-end evaluation (ASR + STUD + STUA)"),
-        code(
-            """TINYASR_DIR = Path("/content/work/tinyasr_hf")
-if not (TINYASR_DIR / "models/silero_vad.onnx.gz").exists():
-    !python3 -m stud.asr.prepare_tinyasr download --work-dir /content/work --pack en-ru-uk
+print("Authenticated Hugging Face user:", HF_USER)
 
+if not (WORK_DIR / "data/text/test.jsonl").exists():
+    snapshot_download(repo_id=HF_DATASET, repo_type="dataset", local_dir=str(WORK_DIR / "data"))"""
+        ),
+        md("## Step 1: Evaluate STUD + STUA (and TinyASR if built in Notebook 02)"),
+        code(
+            """EVAL_LIMIT = 100  #@param {type:"integer"}
+asr_args = []
+if (WORK_DIR / "outputs/asr/stud-stua-en.tzf.gz").exists() and (WORK_DIR / "libtinyasr.so").exists():
+    TINYASR_DIR = Path("/content/work/tinyasr_hf")
+    if not (TINYASR_DIR / "models/silero_vad.onnx.gz").exists():
+        !python3 -m stud.asr.prepare_tinyasr download --work-dir /content/work --pack en-ru-uk
+    asr_args = [
+        f'--audio-dir "{WORK_DIR}/data/audio/test"',
+        f'--asr-baseline "{TINYASR_DIR}/models/en-ru-uk.tzf.gz"',
+        f'--asr-finetuned "{WORK_DIR}/outputs/asr/stud-stua-en.tzf.gz"',
+        f'--vad "{TINYASR_DIR}/models/silero_vad.onnx.gz"',
+        f'--lib "{WORK_DIR}/libtinyasr.so"',
+    ]
+
+extra = " ".join(asr_args)
 !python3 -m stud.eval.evaluate \\
   --test-jsonl "{WORK_DIR}/data/text/test.jsonl" \\
   --registry /content/stud-stua/registry \\
-  --audio-dir "{WORK_DIR}/data/audio/test" \\
-  --asr-baseline "{TINYASR_DIR}/models/en-ru-uk.tzf.gz" \\
-  --asr-finetuned "{WORK_DIR}/outputs/asr/stud-stua-en.tzf.gz" \\
-  --vad "{TINYASR_DIR}/models/silero_vad.onnx.gz" \\
-  --lib "{WORK_DIR}/libtinyasr.so" \\
   --nlu-model "{WORK_DIR}/outputs/nlu/final" \\
-  --out-dir "{WORK_DIR}/outputs/eval" """
+  --limit {EVAL_LIMIT} \\
+  --out-dir "{WORK_DIR}/outputs/eval" {extra}"""
         ),
         md("## Step 2: Export FunctionGemma-270M to ONNX (`fp16` + `q8`) for Transformers.js"),
         code(
@@ -475,19 +497,17 @@ if not (TINYASR_DIR / "models/silero_vad.onnx.gz").exists():
 
 !ls -lh "{WORK_DIR}/outputs/nlu_onnx/onnx" """
         ),
-        md("## Step 3: Publish models, dataset, and browser Space to Hugging Face"),
+        md("## Step 3: Publish models & live browser demo Space to Hugging Face"),
         code(
             """PRIVATE_REPOS = False  #@param {type:"boolean"}
-UPLOAD_DATASET = True  #@param {type:"boolean"}
 
 flags = ["--private"] if PRIVATE_REPOS else []
-ds_arg = f'--dataset-dir "{WORK_DIR}/data/text"' if UPLOAD_DATASET else ""
+asr_arg = f'--asr-dir "{WORK_DIR}/outputs/asr"' if (WORK_DIR / "outputs/asr/stud-stua-en.tzf.gz").exists() else ""
 
 !python3 -m stud.export.upload_hf \\
-  --asr-dir "{WORK_DIR}/outputs/asr" \\
+  {asr_arg} \\
   --nlu-dir "{WORK_DIR}/outputs/nlu/final" \\
   --nlu-onnx-dir "{WORK_DIR}/outputs/nlu_onnx" \\
-  {ds_arg} \\
   --demo-dir /content/stud-stua/demo \\
   --eval-dir "{WORK_DIR}/outputs/eval" \\
   {" ".join(flags)}"""

@@ -126,3 +126,17 @@ def test_notebooks_are_valid_json_and_python() -> None:
                     else:
                         py_lines.append(line)
                 ast.parse("".join(py_lines), filename=nb_path.name)
+
+
+def test_programmatic_generator_produces_valid_diverse_rows() -> None:
+    from stud.datagen.gen_programmatic import generate_programmatic_dataset
+
+    reg = Registry.from_dir(REPO_ROOT / "registry")
+    rows = generate_programmatic_dataset(reg, count=200, seed=7)
+    assert len(rows) == 200
+    groups = {r["scenario_group"] for r in rows}
+    assert "no_action_chitchat" in groups
+    assert "multi_intent" in groups
+    assert "self_correction" in groups
+    assert any(g.startswith("custom_") for g in groups)
+
